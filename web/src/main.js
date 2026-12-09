@@ -10,6 +10,15 @@ const native = window.webkit?.messageHandlers?.leaf;
 const post = (msg) => native?.postMessage(msg);
 
 const $ = (id) => document.getElementById(id);
+
+function showBanner(message) {
+  const banner = $('banner');
+  banner.textContent = message;
+  banner.hidden = false;
+}
+
+window.addEventListener('error', (e) => post({ type: 'error', message: String(e.message) }));
+window.addEventListener('unhandledrejection', (e) => post({ type: 'error', message: String(e.reason?.stack || e.reason) }));
 const editorRoot = $('editor');
 const source = $('source');
 const findbar = $('findbar');
@@ -77,12 +86,22 @@ async function load(markdown, dirURL, keepScroll = false) {
   setBase(dirURL);
   state.saved = markdown;
   state.dirty = false;
+  $('banner').hidden = true;
+  if (state.mode === 'rich') {
+    try {
+      await buildRich(markdown);
+    } catch (err) {
+      post({ type: 'error', message: String(err?.stack || err) });
+      showBanner(`Could not render this file (${err?.message || err}). Showing the raw markdown.`);
+      state.mode = 'source';
+      editorRoot.hidden = true;
+      source.hidden = false;
+    }
+  }
   if (state.mode === 'source') {
     source.value = markdown;
     state.text = markdown;
     autosize();
-  } else {
-    await buildRich(markdown);
   }
   window.scrollTo(0, keepScroll ? y : 0);
 }

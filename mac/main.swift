@@ -5,12 +5,55 @@ import WebKit
 let bundleID = "local.leaf"
 let markdownExtensions: Set<String> = ["md", "markdown", "mdown", "mkd", "mkdn", "txt"]
 
+// Serves the editor from the app bundle (leaf://app/...) and files next to a document
+// (leaf://doc/<absolute path>). Loading from file:// URLs instead depends on WebKit granting
+// the web process sandbox access to those paths, which left windows blank.
+final class LeafSchemeHandler: NSObject, WKURLSchemeHandler {
+    private let webRoot = Bundle.main.resourceURL!.appendingPathComponent("web")
+
+    func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
+        guard let url = task.request.url, let file = localFile(for: url, webRoot: webRoot),
+              let data = try? Data(contentsOf: file)
+        else {
+            task.didFailWithError(URLError(.fileDoesNotExist))
+            return
+        }
+        let mime = UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+                                       headerFields: ["Content-Type": mime, "Content-Length": String(data.count)])!
+        task.didReceive(response)
+        task.didReceive(data)
+        task.didFinish()
+    }
+
+    func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+}
+
+func localFile(for url: URL, webRoot: URL? = nil) -> URL? {
+    if url.isFileURL { return url }
+    guard url.scheme == "leaf" else { return nil }
+    switch url.host {
+    case "app": return webRoot?.appendingPathComponent(url.path)
+    case "doc": return URL(fileURLWithPath: url.path)
+    default: return nil
+    }
+}
+
+func docURL(forDirectory dir: URL) -> String {
+    var c = URLComponents()
+    c.scheme = "leaf"
+    c.host = "doc"
+    c.path = dir.path.hasSuffix("/") ? dir.path : dir.path + "/"
+    return c.url?.absoluteString ?? ""
+}
+
+let indexURL = URL(string: "leaf://app/index.html")!
+
 @objc(LeafDocument)
 final class LeafDocument: NSDocument, WKScriptMessageHandler, WKNavigationDelegate {
     private var text = ""
     private var webView: WKWebView?
     private var ready = false
-    private let indexURL = Bundle.main.resourceURL!.appendingPathComponent("web/index.html")
 
     override init() {
         super.init()
@@ -36,9 +79,11 @@ final class LeafDocument: NSDocument, WKScriptMessageHandler, WKNavigationDelega
     override func makeWindowControllers() {
         let config = WKWebViewConfiguration()
         config.userContentController.add(self, name: "leaf")
+        config.setURLSchemeHandler(LeafSchemeHandler(), forURLScheme: "leaf")
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
         web.setValue(false, forKey: "drawsBackground")
+        if #available(macOS 13.3, *) { web.isInspectable = true }
         webView = web
 
         let window = NSWindow(
@@ -55,8 +100,32 @@ final class LeafDocument: NSDocument, WKScriptMessageHandler, WKNavigationDelega
         addWindowController(controller)
         window.makeFirstResponder(web)
 
-        // Read access to "/" so relative images next to the document resolve.
-        web.loadFileURL(indexURL, allowingReadAccessTo: URL(fileURLWithPath: "/"))
+        web.load(URLRequest(url: indexURL))
+    }
+
+    private func showError(_ message: String) {
+        NSLog("Leaf: \(message)")
+        let alert = NSAlert()
+        alert.messageText = "Leaf couldn't show this file"
+        alert.informativeText = message
+        if let window = windowControllers.first?.window {
+            alert.beginSheetModal(for: window)
+        } else {
+            alert.runModal()
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        showError("Editor page failed to load: \(error.localizedDescription)")
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        showError("Editor page failed: \(error.localizedDescription)")
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        ready = false
+        webView.load(URLRequest(url: indexURL))
     }
 
     override func close() {
@@ -66,21 +135,24 @@ final class LeafDocument: NSDocument, WKScriptMessageHandler, WKNavigationDelega
 
     // MARK: JS bridge
 
-    private func call(_ body: String, _ args: [String: Any] = [:], done: ((Any?) -> Void)? = nil) {
+    private func call(_ body: String, _ args: [String: Any] = [:], failed: ((Error) -> Void)? = nil,
+                      done: ((Any?) -> Void)? = nil) {
         guard let web = webView else { done?(nil); return }
         web.callAsyncJavaScript(body, arguments: args, in: nil, in: .page) { result in
             switch result {
             case .success(let value): done?(value)
             case .failure(let error):
                 NSLog("Leaf JS error: \(error)")
+                failed?(error)
                 done?(nil)
             }
         }
     }
 
     private func push(keepScroll: Bool = false) {
-        let dir: Any = fileURL?.deletingLastPathComponent().absoluteString ?? NSNull()
-        call("await leaf.load(md, dir, keep)", ["md": text, "dir": dir, "keep": keepScroll])
+        let dir: Any = fileURL.map { docURL(forDirectory: $0.deletingLastPathComponent()) } ?? NSNull()
+        call("await leaf.load(md, dir, keep)", ["md": text, "dir": dir, "keep": keepScroll],
+             failed: { self.showError("The editor failed to load the text: \($0.localizedDescription)") })
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -93,6 +165,8 @@ final class LeafDocument: NSDocument, WKScriptMessageHandler, WKNavigationDelega
             updateChangeCount((body["value"] as? Bool ?? false) ? .changeDone : .changeCleared)
         case "open":
             if let s = body["url"] as? String, let url = URL(string: s) { open(url) }
+        case "error":
+            NSLog("Leaf page error: \(body["message"] as? String ?? "?")")
         default:
             break
         }
@@ -100,7 +174,7 @@ final class LeafDocument: NSDocument, WKScriptMessageHandler, WKNavigationDelega
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        if action.request.url == indexURL {
+        if action.request.url == indexURL || action.targetFrame?.isMainFrame == false {
             decisionHandler(.allow)
             return
         }
@@ -110,10 +184,13 @@ final class LeafDocument: NSDocument, WKScriptMessageHandler, WKNavigationDelega
     }
 
     private func open(_ url: URL) {
-        if url.isFileURL, markdownExtensions.contains(url.pathExtension.lowercased()) {
-            var plain = URLComponents(url: url, resolvingAgainstBaseURL: false)
-            plain?.fragment = nil
-            NSDocumentController.shared.openDocument(withContentsOf: plain?.url ?? url, display: true) { _, _, _ in }
+        if let file = localFile(for: url) {
+            let plain = URL(fileURLWithPath: file.path)
+            if markdownExtensions.contains(plain.pathExtension.lowercased()) {
+                NSDocumentController.shared.openDocument(withContentsOf: plain, display: true) { _, _, _ in }
+            } else {
+                NSWorkspace.shared.open(plain)
+            }
         } else {
             NSWorkspace.shared.open(url)
         }
@@ -170,6 +247,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
+private func sel(_ name: String) -> Selector { NSSelectorFromString(name) }
+
 private func item(_ title: String, _ action: Selector?, _ key: String = "",
                   _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
     let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
@@ -204,25 +283,25 @@ private func buildMenu() -> NSMenu {
     recentItem.submenu = recent
 
     main.addItem(menu("File", [
-        item("New", Selector(("newDocument:")), "n"),
-        item("Open…", Selector(("openDocument:")), "o"),
+        item("New", sel("newDocument:"), "n"),
+        item("Open…", sel("openDocument:"), "o"),
         recentItem,
         .separator(),
         item("Close", #selector(NSWindow.performClose(_:)), "w"),
-        item("Save", Selector(("saveDocument:")), "s"),
-        item("Save As…", Selector(("saveDocumentAs:")), "s", [.command, .shift]),
-        item("Revert to Saved", Selector(("revertDocumentToSaved:"))),
+        item("Save", sel("saveDocument:"), "s"),
+        item("Save As…", sel("saveDocumentAs:"), "s", [.command, .shift]),
+        item("Revert to Saved", sel("revertDocumentToSaved:")),
     ]))
 
     main.addItem(menu("Edit", [
-        item("Undo", Selector(("undo:")), "z"),
-        item("Redo", Selector(("redo:")), "z", [.command, .shift]),
+        item("Undo", sel("undo:"), "z"),
+        item("Redo", sel("redo:"), "z", [.command, .shift]),
         .separator(),
-        item("Cut", Selector(("cut:")), "x"),
-        item("Copy", Selector(("copy:")), "c"),
-        item("Paste", Selector(("paste:")), "v"),
-        item("Paste and Match Style", Selector(("pasteAsPlainText:")), "v", [.command, .option, .shift]),
-        item("Select All", Selector(("selectAll:")), "a"),
+        item("Cut", sel("cut:"), "x"),
+        item("Copy", sel("copy:"), "c"),
+        item("Paste", sel("paste:"), "v"),
+        item("Paste and Match Style", sel("pasteAsPlainText:"), "v", [.command, .option, .shift]),
+        item("Select All", sel("selectAll:"), "a"),
         .separator(),
         item("Find…", #selector(LeafDocument.leafFind(_:)), "f"),
         item("Find Next", #selector(LeafDocument.leafFindNext(_:)), "g"),

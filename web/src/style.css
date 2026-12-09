@@ -81,6 +81,15 @@ body {
   tab-size: 4;
 }
 
+#banner {
+  padding: 8px 16px;
+  background: var(--bar-bg);
+  border-bottom: 1px solid var(--bar-border);
+  color: var(--miss);
+  font: 13px -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+#banner[hidden],
 #source[hidden],
 #editor[hidden],
 #findbar[hidden] {

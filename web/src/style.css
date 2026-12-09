@@ -1,0 +1,115 @@
+:root {
+  color-scheme: light dark;
+  --page-bg: #ffffff;
+  --page-fg: #1f2328;
+  --muted: #6e7781;
+  --bar-bg: rgba(246, 248, 250, 0.92);
+  --bar-border: #d0d7de;
+  --miss: #cf222e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page-bg: #1e1e1e;
+    --page-fg: #d4d4d4;
+    --muted: #8b949e;
+    --bar-bg: rgba(40, 40, 40, 0.92);
+    --bar-border: #3d3d3d;
+    --miss: #ff7b72;
+  }
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--page-bg);
+  color: var(--page-fg);
+}
+
+#page {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.milkdown {
+  --crepe-font-title: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+  --crepe-font-default: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  --crepe-font-code: ui-monospace, 'SF Mono', Menlo, Monaco, monospace;
+  --crepe-color-background: var(--page-bg);
+}
+
+.milkdown .ProseMirror {
+  padding: 48px 64px 30vh;
+}
+
+@media (prefers-color-scheme: dark) {
+  .milkdown {
+    --crepe-color-on-background: #e6e6e6;
+    --crepe-color-surface: #161616;
+    --crepe-color-surface-low: #252525;
+    --crepe-color-on-surface: #d1d1d1;
+    --crepe-color-on-surface-variant: #a9a9a9;
+    --crepe-color-outline: #757575;
+    --crepe-color-primary: #b5b5b5;
+    --crepe-color-secondary: #4d4d4d;
+    --crepe-color-on-secondary: #d6d6d6;
+    --crepe-color-inverse: #e5e5e5;
+    --crepe-color-on-inverse: #2a2a2a;
+    --crepe-color-inline-code: #ff8a80;
+    --crepe-color-error: #ff6666;
+    --crepe-color-hover: #2a2a2a;
+    --crepe-color-selected: #3a3a3a;
+    --crepe-color-inline-area: #2f2f2f;
+    --crepe-shadow-1: 0 1px 3px 1px rgba(0, 0, 0, 0.5);
+    --crepe-shadow-2: 0 2px 6px 2px rgba(0, 0, 0, 0.5);
+  }
+}
+
+#source {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 100vh;
+  padding: 48px 64px 30vh;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  background: var(--page-bg);
+  color: var(--page-fg);
+  font: 14px/1.6 ui-monospace, 'SF Mono', Menlo, monospace;
+  tab-size: 4;
+}
+
+#source[hidden],
+#editor[hidden],
+#findbar[hidden] {
+  display: none;
+}
+
+#findbar {
+  position: fixed;
+  top: 10px;
+  right: 14px;
+  z-index: 100;
+  padding: 6px;
+  background: var(--bar-bg);
+  border: 1px solid var(--bar-border);
+  border-radius: 8px;
+  backdrop-filter: blur(8px);
+}
+
+#find {
+  width: 220px;
+  padding: 4px 8px;
+  border: 1px solid var(--bar-border);
+  border-radius: 5px;
+  background: var(--page-bg);
+  color: var(--page-fg);
+  font: 13px -apple-system, BlinkMacSystemFont, sans-serif;
+  outline: none;
+}
+
+#find.miss {
+  border-color: var(--miss);
+}

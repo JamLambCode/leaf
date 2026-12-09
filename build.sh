@@ -5,10 +5,16 @@
 set -eu
 cd "$(dirname "$0")"
 
+if ! xcode-select -p >/dev/null 2>&1; then
+  echo "Xcode Command Line Tools missing: run xcode-select --install, then rerun this." >&2
+  exit 1
+fi
+
 APP=build/Leaf.app
 rm -rf build
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
+echo "Compiling (first run can take a minute or two)..."
 swiftc -O -swift-version 5 -module-name Leaf mac/main.swift \
   -framework Cocoa -framework WebKit -framework UniformTypeIdentifiers \
   -o "$APP/Contents/MacOS/Leaf"
@@ -25,6 +31,7 @@ if [ -f mac/icon.png ]; then
   iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/Leaf.icns"
 fi
 
+echo "Signing and installing..."
 codesign --force --sign - "$APP"
 
 DEST="$HOME/Applications"

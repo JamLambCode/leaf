@@ -200,13 +200,13 @@ final class LeafDocument: NSDocument, WKScriptMessageHandler, WKNavigationDelega
 
     override func save(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
                        completionHandler: @escaping (Error?) -> Void) {
-        call("return leaf.getMarkdown()") { value in
+        call("return leaf.getMarkdown()", done: { value in
             if let s = value as? String { self.text = s }
             self.saveSnapshot(to: url, ofType: typeName, for: saveOperation) { error in
                 if error == nil { self.call("leaf.markSaved(md)", ["md": self.text]) }
                 completionHandler(error)
             }
-        }
+        })
     }
 
     private func saveSnapshot(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,

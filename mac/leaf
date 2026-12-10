@@ -1,0 +1,31 @@
+#!/bin/sh
+# leaf [file ...]   open files in Leaf (a missing file is created empty)
+# leaf --install    copy Leaf.app to ~/Applications and make it the default for .md files
+set -eu
+
+APP="${LEAF_APP:-@APP@}"
+case "$APP" in @*) APP="$HOME/Applications/Leaf.app" ;; esac
+
+if [ "${1:-}" = "--install" ]; then
+  DEST="$HOME/Applications/Leaf.app"
+  if [ "$APP" != "$DEST" ]; then
+    mkdir -p "$HOME/Applications"
+    pkill -x Leaf 2>/dev/null || true
+    rm -rf "$DEST"
+    cp -R "$APP" "$DEST"
+  fi
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST"
+  "$DEST/Contents/MacOS/Leaf" --make-default
+  echo "Leaf is in ~/Applications and opens .md files by default."
+  exit 0
+fi
+
+if [ ! -d "$APP" ]; then
+  echo "Leaf.app not found at $APP (run: leaf --install)" >&2
+  exit 1
+fi
+
+for f in "$@"; do
+  case "$f" in -*) ;; *) [ -e "$f" ] || : >"$f" ;; esac
+done
+exec open -a "$APP" "$@"

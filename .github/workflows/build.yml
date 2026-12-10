@@ -1,0 +1,24 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Leaf.app
+        run: ./build.sh --no-install
+      - name: Check the bundle
+        run: |
+          test -x build/Leaf.app/Contents/MacOS/Leaf
+          test -f build/Leaf.app/Contents/Resources/web/editor.js
+          plutil -lint build/Leaf.app/Contents/Info.plist
+          codesign --verify build/Leaf.app

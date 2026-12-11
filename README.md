@@ -8,8 +8,10 @@ Built for reading the markdown that tools and AI agents write all day:
 
 - **It never rewrites a file you only read.** Opening and saving without edits writes the
   same bytes back. Many rich-text markdown editors reformat the whole file on save.
-- **Live reload.** If another program (an agent, `git pull`) changes an open file that has no
-  unsaved edits, Leaf shows the new version.
+- **See what changed.** If another program (an agent, `git pull`) changes an open file that
+  has no unsaved edits, Leaf reloads it and highlights what changed: added text in green, removed
+  text struck through, a bar beside each changed block. Changes pile up across reloads until you
+  clear them, so you can step away while an agent works and review everything at once.
 - **Raw view a keystroke away.** cmd+/ flips between rendered and raw markdown; edits in the
   raw view are saved exactly as typed.
 
@@ -37,6 +39,8 @@ no Apple developer signing is needed.
 |-----|--------|
 | cmd+/ | Toggle rendered / raw markdown |
 | cmd+F, cmd+G, shift+cmd+G | Find, next, previous |
+| cmd+J, shift+cmd+J | Next, previous change since you last looked |
+| option+cmd+J | Clear change marks (saving clears them too) |
 | cmd+click | Open a link (a `.md` link opens in Leaf) |
 | cmd+= / cmd+- / cmd+0 | Zoom |
 | `/` at the start of a line | Block menu (headings, lists, tables, code, math) |

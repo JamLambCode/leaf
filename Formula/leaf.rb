@@ -6,7 +6,6 @@ class Leaf < Formula
   license "MIT"
   head "https://github.com/JamLambCode/leaf.git", branch: "main"
 
-  depends_on :macos
   depends_on macos: :monterey
 
   def install

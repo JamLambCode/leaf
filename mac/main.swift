@@ -231,6 +231,9 @@ final class LeafDocument: NSDocument, WKScriptMessageHandler, WKNavigationDelega
     @objc func leafFind(_ sender: Any?) { call("leaf.find()") }
     @objc func leafFindNext(_ sender: Any?) { call("leaf.findNext()") }
     @objc func leafFindPrevious(_ sender: Any?) { call("leaf.findPrevious()") }
+    @objc func leafNextChange(_ sender: Any?) { call("leaf.nextChange()") }
+    @objc func leafPreviousChange(_ sender: Any?) { call("leaf.previousChange()") }
+    @objc func leafClearChanges(_ sender: Any?) { call("leaf.clearChanges()") }
     @objc func leafZoomIn(_ sender: Any?) { webView?.pageZoom += 0.1 }
     @objc func leafZoomOut(_ sender: Any?) {
         if let web = webView { web.pageZoom = max(0.5, web.pageZoom - 0.1) }
@@ -310,6 +313,10 @@ private func buildMenu() -> NSMenu {
 
     main.addItem(menu("View", [
         item("Toggle Source", #selector(LeafDocument.leafToggleSource(_:)), "/"),
+        .separator(),
+        item("Next Change", #selector(LeafDocument.leafNextChange(_:)), "j"),
+        item("Previous Change", #selector(LeafDocument.leafPreviousChange(_:)), "j", [.command, .shift]),
+        item("Clear Change Marks", #selector(LeafDocument.leafClearChanges(_:)), "j", [.command, .option]),
         .separator(),
         item("Zoom In", #selector(LeafDocument.leafZoomIn(_:)), "="),
         item("Zoom Out", #selector(LeafDocument.leafZoomOut(_:)), "-"),

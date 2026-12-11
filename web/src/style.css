@@ -6,6 +6,9 @@
   --bar-bg: rgba(246, 248, 250, 0.92);
   --bar-border: #d0d7de;
   --miss: #cf222e;
+  --ins-bg: rgba(46, 160, 67, 0.18);
+  --ins-bar: #2da44e;
+  --del-fg: #cf222e;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -16,6 +19,9 @@
     --bar-bg: rgba(40, 40, 40, 0.92);
     --bar-border: #3d3d3d;
     --miss: #ff7b72;
+    --ins-bg: rgba(46, 160, 67, 0.28);
+    --ins-bar: #3fb950;
+    --del-fg: #f85149;
   }
 }
 
@@ -92,7 +98,8 @@ body {
 #banner[hidden],
 #source[hidden],
 #editor[hidden],
-#findbar[hidden] {
+#findbar[hidden],
+#changes[hidden] {
   display: none;
 }
 
@@ -121,4 +128,85 @@ body {
 
 #find.miss {
   border-color: var(--miss);
+}
+
+.milkdown .ProseMirror .leaf-changed {
+  position: relative;
+}
+
+.milkdown .ProseMirror .leaf-changed::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -20px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--ins-bar);
+}
+
+.milkdown .ProseMirror .leaf-ins,
+.milkdown .ProseMirror .leaf-ins-block {
+  background: var(--ins-bg);
+  border-radius: 2px;
+}
+
+.milkdown .ProseMirror .leaf-del {
+  color: var(--del-fg);
+  opacity: 0.75;
+  text-decoration: line-through;
+  user-select: none;
+}
+
+.milkdown .ProseMirror .leaf-del-block {
+  display: block;
+  margin: 0.5em 0;
+}
+
+.milkdown .ProseMirror .leaf-flash {
+  animation: leaf-flash 0.9s ease-out;
+}
+
+@keyframes leaf-flash {
+  from {
+    background-color: var(--ins-bg);
+  }
+}
+
+#changes {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 12px;
+  background: var(--bar-bg);
+  border: 1px solid var(--bar-border);
+  border-left: 3px solid var(--ins-bar);
+  border-radius: 8px;
+  backdrop-filter: blur(8px);
+  font: 12px -apple-system, BlinkMacSystemFont, sans-serif;
+  color: var(--page-fg);
+}
+
+#changes-count {
+  margin-right: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+#changes button {
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+#changes button:hover {
+  background: var(--bar-border);
+  color: var(--page-fg);
 }

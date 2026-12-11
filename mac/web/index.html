@@ -9,6 +9,12 @@
   <body>
     <div id="findbar" hidden><input id="find" placeholder="Find (Enter, Shift+Enter)" spellcheck="false" /></div>
     <div id="banner" hidden></div>
+    <div id="changes" hidden>
+      <span id="changes-count"></span>
+      <button id="changes-prev" title="Previous change (Shift+Cmd+J)">&uarr;</button>
+      <button id="changes-next" title="Next change (Cmd+J)">&darr;</button>
+      <button id="changes-clear" title="Clear marks (Option+Cmd+J)">Clear</button>
+    </div>
     <main id="page">
       <div id="editor"></div>
       <textarea id="source" hidden spellcheck="false"></textarea>

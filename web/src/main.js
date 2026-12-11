@@ -2,6 +2,7 @@ import { Crepe } from '@milkdown/crepe';
 import { defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView } from '@codemirror/view';
+import { changesPlugin, clearChanges, markChanges, viewOf } from './changes.js';
 import '@milkdown/crepe/theme/common/style.css';
 import '@milkdown/crepe/theme/frame.css';
 import './style.css';
@@ -30,7 +31,10 @@ const findInput = $('find');
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 const lightCode = [EditorView.theme({ '&': { backgroundColor: 'transparent' } }), syntaxHighlighting(defaultHighlightStyle)];
 
-const state = { saved: '', text: '', touched: false, baseline: '', mode: 'rich', dirty: false, crepe: null };
+// `seen` is the doc (as JSON) the reader last acknowledged; live reloads highlight what
+// differs from it, so changes from several agent writes accumulate until cleared.
+const state = { saved: '', text: '', touched: false, baseline: '', mode: 'rich', dirty: false, crepe: null, seen: null };
+const changes = { count: 0, index: -1 };
 
 function current() {
   if (state.mode === 'source') return source.value;
@@ -57,6 +61,7 @@ async function buildRich(markdown) {
       [Crepe.Feature.CodeMirror]: { theme: darkQuery.matches ? oneDark : lightCode },
     },
   });
+  crepe.editor.use(changesPlugin);
   crepe.on((listener) => {
     listener.markdownUpdated((_ctx, md) => {
       if (crepe !== state.crepe) return;
@@ -69,6 +74,39 @@ async function buildRich(markdown) {
   state.text = markdown;
   state.baseline = crepe.getMarkdown();
   state.touched = false;
+  const view = viewOf(crepe);
+  if (state.seen) showChanges(markChanges(view, state.seen));
+  else state.seen = view.state.doc.toJSON();
+}
+
+function showChanges(count) {
+  changes.count = count;
+  changes.index = -1;
+  $('changes-count').textContent = count === 1 ? '1 change' : `${count} changes`;
+  $('changes').hidden = count === 0;
+}
+
+function clearMarks() {
+  if (state.mode === 'rich' && state.crepe) {
+    const view = viewOf(state.crepe);
+    state.seen = view.state.doc.toJSON();
+    clearChanges(view);
+  } else {
+    state.seen = null;
+  }
+  showChanges(0);
+}
+
+function jumpToChange(step) {
+  const marks = [...editorRoot.querySelectorAll('.leaf-changed')];
+  if (!marks.length) return;
+  changes.index = (changes.index + step + marks.length) % marks.length;
+  const el = marks[changes.index];
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  el.classList.remove('leaf-flash');
+  void el.offsetWidth;
+  el.classList.add('leaf-flash');
+  $('changes-count').textContent = `${changes.index + 1} of ${marks.length}`;
 }
 
 function setBase(dirURL) {
@@ -87,6 +125,10 @@ async function load(markdown, dirURL, keepScroll = false) {
   state.saved = markdown;
   state.dirty = false;
   $('banner').hidden = true;
+  if (!keepScroll) {
+    state.seen = null;
+    showChanges(0);
+  }
   if (state.mode === 'rich') {
     try {
       await buildRich(markdown);
@@ -112,6 +154,7 @@ async function toggleSource() {
     state.mode = 'source';
     editorRoot.hidden = true;
     source.hidden = false;
+    $('changes').hidden = true;
     autosize();
     source.focus();
     source.setSelectionRange(0, 0);
@@ -138,6 +181,7 @@ function markSaved(markdown) {
   state.saved = markdown;
   state.text = markdown;
   updateDirty();
+  clearMarks();
 }
 
 function autosize() {
@@ -192,6 +236,10 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key === 'g') {
     e.preventDefault();
     find(e.shiftKey);
+  } else if (e.code === 'KeyJ') {
+    e.preventDefault();
+    if (e.altKey) clearMarks();
+    else jumpToChange(e.shiftKey ? -1 : 1);
   }
 });
 
@@ -209,6 +257,10 @@ document.addEventListener('click', (e) => {
   post({ type: 'open', url: new URL(href, document.baseURI).href });
 });
 
+$('changes-next').addEventListener('click', () => jumpToChange(1));
+$('changes-prev').addEventListener('click', () => jumpToChange(-1));
+$('changes-clear').addEventListener('click', clearMarks);
+
 window.leaf = {
   load,
   getMarkdown: current,
@@ -218,6 +270,9 @@ window.leaf = {
   findNext: () => find(false),
   findPrevious: () => find(true),
   isDirty: () => state.dirty,
+  nextChange: () => jumpToChange(1),
+  previousChange: () => jumpToChange(-1),
+  clearChanges: clearMarks,
 };
 
 if (native) {

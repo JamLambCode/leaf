@@ -17,11 +17,19 @@ Built for reading the markdown that tools and AI agents write all day:
 
 ## Install
 
-With Homebrew:
+The stable Homebrew release (v0.1.0) includes reading and editing. Change highlighting
+and the cmd+J shortcuts below are available on the main branch.
+
+For the stable release:
 
     brew tap JamLambCode/leaf https://github.com/JamLambCode/leaf
     brew install JamLambCode/leaf/leaf
     leaf --install    # copies Leaf.app to ~/Applications and makes it the default for .md
+
+For a fresh Homebrew install with change tracking, use the same tap and replace the
+install command above with the following command. Run `leaf --install` afterward.
+
+    brew install --HEAD JamLambCode/leaf/leaf
 
 From source (needs the Xcode Command Line Tools: `xcode-select --install`):
 
